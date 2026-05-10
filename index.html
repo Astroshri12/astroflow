@@ -1,0 +1,1218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AstroFlow v2.0 — Failed Missions Analysis Engine</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Rajdhani:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg-deep:   #030810;
+  --bg-panel:  rgba(7,16,34,0.92);
+  --bg-card:   rgba(10,20,42,0.85);
+  --accent1:   #ff6b35;
+  --accent2:   #00d4f0;
+  --accent3:   #00e07a;
+  --accent4:   #f5c518;
+  --danger:    #ff3b3b;
+  --text-main: #c8dff0;
+  --text-dim:  #6a8aaa;
+  --border:    rgba(255,107,53,0.25);
+  --border2:   rgba(0,212,240,0.2);
+  --font-head: 'Orbitron', monospace;
+  --font-mono: 'Space Mono', monospace;
+  --font-body: 'Rajdhani', sans-serif;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html{scroll-behavior:smooth;}
+body{
+  font-family:var(--font-body);
+  background:var(--bg-deep);
+  color:var(--text-main);
+  min-height:100vh;
+  overflow-x:hidden;
+  background-image:
+    radial-gradient(ellipse at 15% 85%, rgba(255,107,53,0.07) 0%, transparent 55%),
+    radial-gradient(ellipse at 85% 15%, rgba(0,212,240,0.07) 0%, transparent 55%),
+    radial-gradient(ellipse at 50% 50%, rgba(0,224,122,0.03) 0%, transparent 60%);
+}
+
+/* ─── STARFIELD ─── */
+#starfield{position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:0;overflow:hidden;}
+.star{position:absolute;border-radius:50%;animation:twinkle var(--d,3s) ease-in-out infinite var(--del,0s);}
+@keyframes twinkle{0%,100%{opacity:var(--min,0.2);}50%{opacity:var(--max,1);}}
+
+/* ─── HEADER ─── */
+header{
+  position:sticky;top:0;z-index:200;
+  background:rgba(3,8,16,0.96);
+  backdrop-filter:blur(24px);
+  border-bottom:1px solid var(--border);
+  padding:0.9rem 2rem;
+  display:flex;align-items:center;gap:1.5rem;
+  box-shadow:0 2px 40px rgba(255,107,53,0.12);
+}
+.logo-wrap{display:flex;flex-direction:column;gap:0.15rem;}
+.logo{font-family:var(--font-head);font-size:1.5rem;font-weight:900;letter-spacing:0.08em;
+  background:linear-gradient(90deg,#ff6b35 0%,#ffaa70 40%,#00d4f0 100%);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+.logo-sub{font-family:var(--font-mono);font-size:0.65rem;color:var(--text-dim);letter-spacing:0.15em;}
+.header-status{display:flex;align-items:center;gap:0.6rem;margin-left:auto;}
+.status-dot{width:8px;height:8px;border-radius:50%;background:var(--accent3);animation:pulse-green 2s infinite;}
+@keyframes pulse-green{0%,100%{box-shadow:0 0 0 0 rgba(0,224,122,0.6);}50%{box-shadow:0 0 0 6px transparent;}}
+.status-txt{font-family:var(--font-mono);font-size:0.7rem;color:var(--accent3);}
+.header-nav{display:flex;gap:0.3rem;}
+.nav-btn{
+  font-family:var(--font-mono);font-size:0.7rem;
+  padding:0.35rem 0.8rem;border-radius:4px;cursor:pointer;
+  border:1px solid var(--border);background:transparent;
+  color:var(--text-dim);transition:all 0.25s;letter-spacing:0.05em;
+}
+.nav-btn:hover,.nav-btn.active{border-color:var(--accent1);color:var(--accent1);background:rgba(255,107,53,0.1);}
+
+/* ─── LAYOUT ─── */
+.shell{display:grid;grid-template-columns:260px 1fr;min-height:calc(100vh - 56px);position:relative;z-index:1;}
+
+/* ─── SIDEBAR ─── */
+.sidebar{
+  background:rgba(5,12,26,0.9);
+  border-right:1px solid var(--border);
+  padding:1.5rem 1rem;
+  display:flex;flex-direction:column;gap:0.5rem;
+  overflow-y:auto;max-height:calc(100vh - 56px);position:sticky;top:56px;
+}
+.sidebar-section{font-family:var(--font-mono);font-size:0.6rem;color:var(--text-dim);letter-spacing:0.2em;padding:0.75rem 0.5rem 0.25rem;text-transform:uppercase;}
+.filter-group{background:var(--bg-card);border:1px solid var(--border2);border-radius:6px;padding:0.75rem;margin-bottom:0.25rem;}
+.filter-label{font-family:var(--font-mono);font-size:0.65rem;color:var(--text-dim);letter-spacing:0.1em;margin-bottom:0.5rem;display:block;}
+.filter-options{display:flex;flex-wrap:wrap;gap:0.3rem;}
+.tag-btn{
+  font-family:var(--font-mono);font-size:0.6rem;padding:0.2rem 0.5rem;border-radius:3px;cursor:pointer;
+  border:1px solid rgba(100,130,160,0.3);background:transparent;color:var(--text-dim);transition:all 0.2s;
+}
+.tag-btn.on{background:rgba(255,107,53,0.15);border-color:var(--accent1);color:var(--accent1);}
+.tag-btn:hover{border-color:var(--accent1);color:var(--accent1);}
+.search-box{
+  width:100%;background:rgba(5,12,26,0.8);border:1px solid var(--border2);border-radius:4px;
+  padding:0.5rem 0.75rem;font-family:var(--font-mono);font-size:0.7rem;color:var(--text-main);outline:none;
+}
+.search-box::placeholder{color:var(--text-dim);}
+.search-box:focus{border-color:var(--accent2);}
+.stat-mini{display:flex;justify-content:space-between;align-items:center;padding:0.4rem 0.5rem;border-radius:4px;background:rgba(255,107,53,0.05);margin-top:0.2rem;}
+.stat-mini-label{font-family:var(--font-mono);font-size:0.6rem;color:var(--text-dim);}
+.stat-mini-val{font-family:var(--font-head);font-size:0.85rem;color:var(--accent1);}
+
+/* ─── MAIN ─── */
+main{padding:1.5rem;display:flex;flex-direction:column;gap:1.5rem;overflow-x:hidden;}
+
+/* ─── SECTION TABS ─── */
+.section-tabs{display:flex;gap:0.5rem;border-bottom:1px solid var(--border);padding-bottom:0.75rem;}
+.tab-btn{
+  font-family:var(--font-mono);font-size:0.72rem;padding:0.45rem 1.1rem;border-radius:4px 4px 0 0;
+  cursor:pointer;border:1px solid transparent;background:transparent;color:var(--text-dim);transition:all 0.2s;
+}
+.tab-btn.active{border-color:var(--accent1);border-bottom-color:transparent;color:var(--accent1);background:rgba(255,107,53,0.08);}
+.tab-btn:hover:not(.active){color:var(--text-main);}
+.tab-content{display:none;animation:fadeIn 0.3s ease;}
+.tab-content.active{display:block;}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:translateY(0);}}
+
+/* ─── DASHBOARD STATS ROW ─── */
+.kpi-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:1rem;margin-bottom:0.5rem;}
+.kpi-card{
+  background:var(--bg-card);
+  border:1px solid var(--border);
+  border-radius:8px;
+  padding:1.1rem 1.25rem;
+  position:relative;overflow:hidden;
+  clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,10px 100%,0 calc(100% - 10px));
+}
+.kpi-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,var(--accent1),var(--accent2));opacity:0.7;}
+.kpi-icon{font-size:1.5rem;margin-bottom:0.3rem;}
+.kpi-value{font-family:var(--font-head);font-size:2rem;font-weight:900;color:var(--accent1);line-height:1;}
+.kpi-label{font-family:var(--font-mono);font-size:0.62rem;color:var(--text-dim);letter-spacing:0.1em;margin-top:0.3rem;}
+.kpi-sub{font-family:var(--font-mono);font-size:0.6rem;color:var(--accent2);margin-top:0.15rem;}
+
+/* ─── CHARTS GRID ─── */
+.charts-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:1rem;}
+.chart-panel{background:var(--bg-card);border:1px solid var(--border);border-radius:8px;padding:1rem;}
+.chart-panel.wide{grid-column:1/-1;}
+.chart-panel.half{grid-column:span 2;}
+.chart-title{font-family:var(--font-mono);font-size:0.65rem;color:var(--text-dim);letter-spacing:0.12em;text-transform:uppercase;margin-bottom:0.75rem;display:flex;justify-content:space-between;align-items:center;}
+canvas{width:100% !important;}
+
+/* ─── MISSION TABLE ─── */
+.mission-table-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:8px;}
+table{width:100%;border-collapse:collapse;font-size:0.82rem;}
+thead{background:rgba(255,107,53,0.1);position:sticky;top:0;z-index:10;}
+th{font-family:var(--font-mono);font-size:0.62rem;letter-spacing:0.1em;color:var(--accent1);padding:0.75rem 1rem;text-align:left;border-bottom:1px solid var(--border);white-space:nowrap;}
+td{padding:0.65rem 1rem;border-bottom:1px solid rgba(255,107,53,0.08);color:var(--text-main);font-size:0.8rem;vertical-align:middle;}
+tr:hover td{background:rgba(255,107,53,0.05);}
+.fail-badge{display:inline-block;padding:0.15rem 0.5rem;border-radius:3px;font-family:var(--font-mono);font-size:0.58rem;font-weight:700;letter-spacing:0.08em;}
+.badge-propulsion{background:rgba(255,107,53,0.2);color:#ff9a6c;border:1px solid rgba(255,107,53,0.4);}
+.badge-software{background:rgba(0,212,240,0.15);color:#5fe3f7;border:1px solid rgba(0,212,240,0.3);}
+.badge-structural{background:rgba(245,197,24,0.15);color:#f5c518;border:1px solid rgba(245,197,24,0.3);}
+.badge-human{background:rgba(160,100,240,0.15);color:#c080ff;border:1px solid rgba(160,100,240,0.3);}
+.badge-guidance{background:rgba(0,224,122,0.15);color:#00e07a;border:1px solid rgba(0,224,122,0.3);}
+.badge-environmental{background:rgba(100,160,255,0.15);color:#80b4ff;border:1px solid rgba(100,160,255,0.3);}
+.badge-design{background:rgba(255,60,100,0.15);color:#ff6080;border:1px solid rgba(255,60,100,0.3);}
+.badge-comms{background:rgba(255,200,50,0.15);color:#ffd050;border:1px solid rgba(255,200,50,0.3);}
+.severity-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:middle;}
+.sev-critical{background:#ff3b3b;box-shadow:0 0 6px #ff3b3b;}
+.sev-high{background:#ff6b35;box-shadow:0 0 6px #ff6b35;}
+.sev-medium{background:#f5c518;box-shadow:0 0 4px #f5c518;}
+.sev-low{background:#00e07a;}
+.row-btn{font-family:var(--font-mono);font-size:0.6rem;padding:0.2rem 0.55rem;border-radius:3px;cursor:pointer;border:1px solid var(--border2);background:transparent;color:var(--accent2);transition:all 0.2s;}
+.row-btn:hover{background:rgba(0,212,240,0.1);}
+
+/* ─── DETAIL MODAL ─── */
+.modal-bg{display:none;position:fixed;inset:0;background:rgba(3,8,16,0.85);backdrop-filter:blur(8px);z-index:500;align-items:center;justify-content:center;}
+.modal-bg.open{display:flex;}
+.modal{
+  background:linear-gradient(135deg,rgba(10,20,42,0.98),rgba(5,12,26,0.98));
+  border:1px solid var(--accent1);border-radius:10px;width:min(780px,95vw);max-height:88vh;overflow-y:auto;
+  padding:2rem;position:relative;
+  box-shadow:0 0 60px rgba(255,107,53,0.3);
+}
+.modal-close{position:absolute;top:1rem;right:1rem;font-family:var(--font-mono);font-size:0.7rem;background:rgba(255,107,53,0.15);border:1px solid var(--accent1);color:var(--accent1);border-radius:4px;padding:0.3rem 0.7rem;cursor:pointer;}
+.modal-mission{font-family:var(--font-head);font-size:1.5rem;font-weight:900;color:var(--accent1);margin-bottom:0.3rem;}
+.modal-meta{font-family:var(--font-mono);font-size:0.65rem;color:var(--text-dim);margin-bottom:1.25rem;}
+.modal-grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-bottom:1.25rem;}
+.modal-field{background:rgba(255,107,53,0.05);border:1px solid rgba(255,107,53,0.15);border-radius:6px;padding:0.75rem;}
+.modal-field-label{font-family:var(--font-mono);font-size:0.6rem;color:var(--text-dim);letter-spacing:0.1em;margin-bottom:0.35rem;}
+.modal-field-value{font-size:0.85rem;color:var(--text-main);line-height:1.5;}
+.modal-section{margin-bottom:1rem;}
+.modal-section-title{font-family:var(--font-mono);font-size:0.65rem;color:var(--accent2);letter-spacing:0.12em;text-transform:uppercase;margin-bottom:0.5rem;padding-bottom:0.3rem;border-bottom:1px solid var(--border2);}
+.modal-lessons{background:rgba(0,224,122,0.05);border:1px solid rgba(0,224,122,0.2);border-radius:6px;padding:1rem;}
+.lesson-item{display:flex;gap:0.5rem;margin-bottom:0.4rem;font-size:0.8rem;line-height:1.5;}
+.lesson-item::before{content:'›';color:var(--accent3);font-weight:700;flex-shrink:0;}
+
+/* ─── AI ANALYSIS PANEL ─── */
+.ai-panel{background:var(--bg-card);border:1px solid var(--border2);border-radius:8px;padding:1.25rem;}
+.ai-header{display:flex;align-items:center;gap:0.75rem;margin-bottom:1rem;}
+.ai-orb{width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,var(--accent1),var(--accent2));display:flex;align-items:center;justify-content:center;font-size:1rem;animation:orb-glow 3s ease-in-out infinite;}
+@keyframes orb-glow{0%,100%{box-shadow:0 0 10px rgba(255,107,53,0.5);}50%{box-shadow:0 0 24px rgba(0,212,240,0.7);}}
+.ai-title{font-family:var(--font-head);font-size:0.85rem;color:var(--accent2);}
+.ai-prompt{width:100%;background:rgba(5,12,26,0.8);border:1px solid var(--border2);border-radius:6px;padding:0.75rem 1rem;font-family:var(--font-body);font-size:0.85rem;color:var(--text-main);resize:vertical;min-height:80px;outline:none;margin-bottom:0.75rem;}
+.ai-prompt:focus{border-color:var(--accent2);}
+.ai-controls{display:flex;gap:0.75rem;margin-bottom:1rem;flex-wrap:wrap;}
+.quick-prompt{font-family:var(--font-mono);font-size:0.6rem;padding:0.3rem 0.65rem;border-radius:4px;cursor:pointer;border:1px solid var(--border2);background:transparent;color:var(--text-dim);transition:all 0.2s;}
+.quick-prompt:hover{border-color:var(--accent2);color:var(--accent2);}
+.ai-run-btn{font-family:var(--font-head);font-size:0.7rem;padding:0.5rem 1.5rem;border-radius:6px;cursor:pointer;background:linear-gradient(90deg,var(--accent1),#ff9a50);color:#fff;border:none;font-weight:700;letter-spacing:0.1em;transition:all 0.2s;margin-left:auto;}
+.ai-run-btn:hover{box-shadow:0 0 20px rgba(255,107,53,0.5);}
+.ai-run-btn:disabled{opacity:0.5;cursor:not-allowed;}
+.ai-output{background:rgba(3,8,16,0.7);border:1px solid rgba(0,212,240,0.2);border-radius:6px;padding:1rem;min-height:120px;font-family:var(--font-body);font-size:0.85rem;line-height:1.7;color:var(--text-main);}
+.ai-thinking{color:var(--text-dim);font-style:italic;font-family:var(--font-mono);font-size:0.75rem;animation:blink 1.2s step-end infinite;}
+@keyframes blink{0%,100%{opacity:1;}50%{opacity:0.3;}}
+.ai-placeholder{color:var(--text-dim);font-family:var(--font-mono);font-size:0.72rem;}
+
+/* ─── TIMELINE ─── */
+.timeline{position:relative;padding-left:2rem;}
+.timeline::before{content:'';position:absolute;left:0;top:0;bottom:0;width:2px;background:linear-gradient(180deg,var(--accent1),var(--accent2),var(--accent3));}
+.tl-item{position:relative;margin-bottom:1.25rem;}
+.tl-dot{position:absolute;left:-2.35rem;top:0.2rem;width:14px;height:14px;border-radius:50%;border:2px solid var(--accent1);background:var(--bg-deep);box-shadow:0 0 8px var(--accent1);}
+.tl-year{font-family:var(--font-head);font-size:0.65rem;color:var(--accent1);letter-spacing:0.12em;margin-bottom:0.15rem;}
+.tl-card{background:var(--bg-card);border:1px solid var(--border);border-radius:6px;padding:0.75rem 1rem;transition:all 0.25s;cursor:pointer;}
+.tl-card:hover{border-color:var(--accent1);background:rgba(255,107,53,0.06);}
+.tl-name{font-family:var(--font-mono);font-size:0.78rem;color:var(--text-main);font-weight:700;margin-bottom:0.2rem;}
+.tl-desc{font-size:0.75rem;color:var(--text-dim);line-height:1.5;}
+.tl-agency{font-family:var(--font-mono);font-size:0.58rem;color:var(--accent2);margin-top:0.2rem;}
+
+/* ─── PATTERN ANALYSIS ─── */
+.pattern-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1rem;}
+.pattern-card{
+  background:var(--bg-card);border:1px solid var(--border);border-radius:8px;padding:1.1rem;
+  clip-path:polygon(0 0,calc(100% - 8px) 0,100% 8px,100% 100%,0 100%);
+  transition:all 0.3s;
+}
+.pattern-card:hover{border-color:var(--accent2);transform:translateY(-3px);}
+.pattern-icon{font-size:2rem;margin-bottom:0.5rem;}
+.pattern-name{font-family:var(--font-mono);font-size:0.72rem;color:var(--text-dim);letter-spacing:0.08em;margin-bottom:0.3rem;}
+.pattern-count{font-family:var(--font-head);font-size:1.8rem;font-weight:900;color:var(--accent1);line-height:1;}
+.pattern-pct{font-family:var(--font-mono);font-size:0.65rem;color:var(--accent2);}
+.pattern-bar{height:4px;background:rgba(255,255,255,0.08);border-radius:2px;margin-top:0.5rem;overflow:hidden;}
+.pattern-fill{height:100%;border-radius:2px;background:linear-gradient(90deg,var(--accent1),var(--accent2));transition:width 1s ease;}
+
+/* ─── REPORT SECTION ─── */
+.report-btn{font-family:var(--font-head);font-size:0.75rem;padding:0.6rem 1.5rem;border-radius:6px;cursor:pointer;background:transparent;border:2px solid var(--accent2);color:var(--accent2);font-weight:700;letter-spacing:0.1em;transition:all 0.25s;}
+.report-btn:hover{background:rgba(0,212,240,0.1);box-shadow:0 0 20px rgba(0,212,240,0.3);}
+
+/* ─── SCROLLBAR ─── */
+::-webkit-scrollbar{width:5px;height:5px;}
+::-webkit-scrollbar-track{background:rgba(0,0,0,0.2);}
+::-webkit-scrollbar-thumb{background:rgba(255,107,53,0.4);border-radius:3px;}
+::-webkit-scrollbar-thumb:hover{background:var(--accent1);}
+
+/* ─── RESPONSIVE ─── */
+@media(max-width:900px){
+  .shell{grid-template-columns:1fr;}
+  .sidebar{position:relative;top:0;max-height:none;flex-direction:row;flex-wrap:wrap;padding:1rem;}
+  .charts-grid{grid-template-columns:1fr;}
+  .chart-panel.half{grid-column:auto;}
+  .modal-grid{grid-template-columns:1fr;}
+}
+</style>
+</head>
+<body>
+
+<!-- STARFIELD -->
+<div id="starfield"></div>
+
+<!-- HEADER -->
+<header>
+  <div class="logo-wrap">
+    <div class="logo">ASTROFLOW v2.0</div>
+    <div class="logo-sub">FAILED MISSIONS ANALYSIS ENGINE</div>
+  </div>
+  <nav class="header-nav">
+    <button class="nav-btn active" onclick="switchTab('dashboard')">DASHBOARD</button>
+    <button class="nav-btn" onclick="switchTab('missions')">MISSIONS DB</button>
+    <button class="nav-btn" onclick="switchTab('timeline')">TIMELINE</button>
+    <button class="nav-btn" onclick="switchTab('patterns')">PATTERNS</button>
+    <button class="nav-btn" onclick="switchTab('ai')">AI ANALYSIS</button>
+  </nav>
+  <div class="header-status">
+    <div class="status-dot"></div>
+    <div class="status-txt">LIVE — <span id="mission-count">0</span> MISSIONS INDEXED</div>
+  </div>
+</header>
+
+<div class="shell">
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sidebar-section">Search & Filter</div>
+
+    <div class="filter-group">
+      <span class="filter-label">MISSION SEARCH</span>
+      <input class="search-box" id="search-input" type="text" placeholder="mission name, vehicle..." oninput="applyFilters()">
+    </div>
+
+    <div class="filter-group">
+      <span class="filter-label">FAILURE CATEGORY</span>
+      <div class="filter-options" id="cat-filters"></div>
+    </div>
+
+    <div class="filter-group">
+      <span class="filter-label">AGENCY</span>
+      <div class="filter-options" id="agency-filters"></div>
+    </div>
+
+    <div class="filter-group">
+      <span class="filter-label">ERA</span>
+      <div class="filter-options" id="era-filters">
+        <button class="tag-btn on" data-era="ALL" onclick="toggleEra(this)">ALL</button>
+        <button class="tag-btn" data-era="1957-1969" onclick="toggleEra(this)">SPACE RACE</button>
+        <button class="tag-btn" data-era="1970-1989" onclick="toggleEra(this)">COLD WAR</button>
+        <button class="tag-btn" data-era="1990-2009" onclick="toggleEra(this)">MODERN</button>
+        <button class="tag-btn" data-era="2010-2026" onclick="toggleEra(this)">RECENT</button>
+      </div>
+    </div>
+
+    <div class="filter-group">
+      <span class="filter-label">SEVERITY</span>
+      <div class="filter-options" id="sev-filters">
+        <button class="tag-btn on" data-sev="ALL" onclick="toggleSev(this)">ALL</button>
+        <button class="tag-btn" data-sev="CRITICAL" onclick="toggleSev(this)">CRITICAL</button>
+        <button class="tag-btn" data-sev="HIGH" onclick="toggleSev(this)">HIGH</button>
+        <button class="tag-btn" data-sev="MEDIUM" onclick="toggleSev(this)">MEDIUM</button>
+      </div>
+    </div>
+
+    <div class="sidebar-section">Statistics</div>
+    <div class="stat-mini"><span class="stat-mini-label">TOTAL LOSSES</span><span class="stat-mini-val" id="sb-total">0</span></div>
+    <div class="stat-mini"><span class="stat-mini-label">HUMAN CASUALTIES</span><span class="stat-mini-val" id="sb-deaths">0</span></div>
+    <div class="stat-mini"><span class="stat-mini-label">EST. COST LOST</span><span class="stat-mini-val" id="sb-cost">$0B</span></div>
+    <div class="stat-mini"><span class="stat-mini-label">FILTERED MISSIONS</span><span class="stat-mini-val" id="sb-filtered">0</span></div>
+
+    <div style="margin-top:auto;padding-top:1rem;">
+      <button class="report-btn" style="width:100%;" onclick="generateReport()">⬇ EXPORT REPORT</button>
+    </div>
+  </aside>
+
+  <!-- MAIN CONTENT -->
+  <main>
+    <div class="section-tabs">
+      <button class="tab-btn active" onclick="switchTab('dashboard')">📊 DASHBOARD</button>
+      <button class="tab-btn" onclick="switchTab('missions')">🚀 MISSIONS DB</button>
+      <button class="tab-btn" onclick="switchTab('timeline')">⏱ TIMELINE</button>
+      <button class="tab-btn" onclick="switchTab('patterns')">🔍 PATTERNS</button>
+      <button class="tab-btn" onclick="switchTab('ai')">🤖 AI ANALYSIS</button>
+    </div>
+
+    <!-- ╔═══ DASHBOARD ═══╗ -->
+    <div id="tab-dashboard" class="tab-content active">
+      <div class="kpi-row" id="kpi-row"></div>
+      <div class="charts-grid">
+        <div class="chart-panel">
+          <div class="chart-title">FAILURE CATEGORIES</div>
+          <canvas id="chart-donut" height="180"></canvas>
+        </div>
+        <div class="chart-panel">
+          <div class="chart-title">SEVERITY DISTRIBUTION</div>
+          <canvas id="chart-sev" height="180"></canvas>
+        </div>
+        <div class="chart-panel">
+          <div class="chart-title">TOP AGENCIES BY FAILURES</div>
+          <canvas id="chart-agency" height="180"></canvas>
+        </div>
+        <div class="chart-panel wide">
+          <div class="chart-title">MISSIONS BY DECADE <span style="color:var(--accent1)">FAILURE TIMELINE</span></div>
+          <canvas id="chart-timeline" height="120"></canvas>
+        </div>
+        <div class="chart-panel half">
+          <div class="chart-title">COST LOST BY CATEGORY ($B)</div>
+          <canvas id="chart-cost" height="130"></canvas>
+        </div>
+        <div class="chart-panel">
+          <div class="chart-title">MISSION TYPE SPLIT</div>
+          <canvas id="chart-mtype" height="130"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- ╔═══ MISSIONS DB ═══╗ -->
+    <div id="tab-missions" class="tab-content">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">
+        <div style="font-family:var(--font-mono);font-size:0.7rem;color:var(--text-dim);">SHOWING <span id="shown-count">0</span> OF <span id="total-count">0</span> MISSIONS</div>
+        <div style="display:flex;gap:0.5rem;">
+          <select id="sort-select" style="font-family:var(--font-mono);font-size:0.65rem;background:var(--bg-card);border:1px solid var(--border);color:var(--text-main);padding:0.3rem 0.6rem;border-radius:4px;outline:none;" onchange="applyFilters()">
+            <option value="year-desc">YEAR ↓</option>
+            <option value="year-asc">YEAR ↑</option>
+            <option value="cost-desc">COST ↓</option>
+            <option value="name">NAME A-Z</option>
+          </select>
+        </div>
+      </div>
+      <div class="mission-table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>MISSION</th><th>YEAR</th><th>AGENCY</th><th>VEHICLE</th>
+              <th>FAILURE TYPE</th><th>SEVERITY</th><th>COST ($M)</th><th>DETAIL</th>
+            </tr>
+          </thead>
+          <tbody id="mission-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ╔═══ TIMELINE ═══╗ -->
+    <div id="tab-timeline" class="tab-content">
+      <div style="font-family:var(--font-mono);font-size:0.65rem;color:var(--text-dim);margin-bottom:1.5rem;letter-spacing:0.1em;">CHRONOLOGICAL FAILURE RECORD — CLICK ANY EVENT FOR DETAIL</div>
+      <div class="timeline" id="timeline-wrap"></div>
+    </div>
+
+    <!-- ╔═══ PATTERNS ═══╗ -->
+    <div id="tab-patterns" class="tab-content">
+      <div style="font-family:var(--font-mono);font-size:0.65rem;color:var(--text-dim);margin-bottom:1rem;letter-spacing:0.1em;">ROOT CAUSE PATTERN ANALYSIS — SYSTEMIC FAILURE INTELLIGENCE</div>
+      <div class="pattern-grid" id="pattern-grid"></div>
+      <div style="margin-top:1.5rem;" class="chart-panel">
+        <div class="chart-title">FAILURE CAUSE CORRELATION MATRIX</div>
+        <canvas id="chart-matrix" height="200"></canvas>
+      </div>
+      <div style="margin-top:1rem;background:rgba(0,224,122,0.05);border:1px solid rgba(0,224,122,0.2);border-radius:8px;padding:1.25rem;">
+        <div class="modal-section-title" style="color:var(--accent3);">KEY SYSTEMIC INSIGHTS</div>
+        <div id="insight-list"></div>
+      </div>
+    </div>
+
+    <!-- ╔═══ AI ANALYSIS ═══╗ -->
+    <div id="tab-ai" class="tab-content">
+      <div class="ai-panel">
+        <div class="ai-header">
+          <div class="ai-orb">🧠</div>
+          <div>
+            <div class="ai-title">CLAUDE — AEROSPACE FAILURE INTELLIGENCE</div>
+            <div style="font-family:var(--font-mono);font-size:0.6rem;color:var(--text-dim);">Powered by Anthropic claude-sonnet-4-20250514 · Mission database context injected</div>
+          </div>
+        </div>
+        <div class="ai-controls">
+          <button class="quick-prompt" onclick="setPrompt('What are the most common root causes across all missions in the database?')">Root causes</button>
+          <button class="quick-prompt" onclick="setPrompt('Which failure categories led to the highest financial losses and why?')">Cost analysis</button>
+          <button class="quick-prompt" onclick="setPrompt('What systemic engineering lessons emerge from the propulsion failures in this dataset?')">Propulsion lessons</button>
+          <button class="quick-prompt" onclick="setPrompt('How did human factors contribute to failures and what procedural changes were made?')">Human factors</button>
+          <button class="quick-prompt" onclick="setPrompt('Compare software/guidance failures vs structural failures in terms of preventability.')">Software vs structural</button>
+          <button class="quick-prompt" onclick="setPrompt('What patterns exist in failures by decade and what does this reveal about engineering maturity?')">Decade trends</button>
+        </div>
+        <textarea class="ai-prompt" id="ai-prompt" placeholder="Ask anything about aerospace mission failures, failure patterns, root causes, systemic lessons, cost impacts..."></textarea>
+        <div style="display:flex;justify-content:flex-end;">
+          <button class="ai-run-btn" id="ai-run-btn" onclick="runAI()">▶ ANALYZE</button>
+        </div>
+        <div style="margin-top:1rem;" class="chart-title">AI RESPONSE</div>
+        <div class="ai-output" id="ai-output">
+          <div class="ai-placeholder">⬆ Ask a question about the mission failure database above. Claude will analyze patterns across all indexed missions and provide engineering-grade insights.</div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- MISSION DETAIL MODAL -->
+<div class="modal-bg" id="detail-modal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal()">✕ CLOSE</button>
+    <div class="modal-mission" id="m-name">—</div>
+    <div class="modal-meta" id="m-meta">—</div>
+    <div class="modal-grid">
+      <div class="modal-field"><div class="modal-field-label">FAILURE CATEGORY</div><div class="modal-field-value" id="m-cat">—</div></div>
+      <div class="modal-field"><div class="modal-field-label">SEVERITY</div><div class="modal-field-value" id="m-sev">—</div></div>
+      <div class="modal-field"><div class="modal-field-label">VEHICLE / LAUNCH VEHICLE</div><div class="modal-field-value" id="m-vehicle">—</div></div>
+      <div class="modal-field"><div class="modal-field-label">ESTIMATED COST LOST</div><div class="modal-field-value" id="m-cost">—</div></div>
+      <div class="modal-field"><div class="modal-field-label">DESTINATION / OBJECTIVE</div><div class="modal-field-value" id="m-dest">—</div></div>
+      <div class="modal-field"><div class="modal-field-label">CASUALTIES</div><div class="modal-field-value" id="m-cas">—</div></div>
+    </div>
+    <div class="modal-section">
+      <div class="modal-section-title">FAILURE DESCRIPTION</div>
+      <div style="font-size:0.85rem;line-height:1.7;color:var(--text-main);" id="m-desc">—</div>
+    </div>
+    <div class="modal-section">
+      <div class="modal-section-title">ROOT CAUSE</div>
+      <div style="font-size:0.85rem;line-height:1.7;color:var(--text-main);" id="m-root">—</div>
+    </div>
+    <div class="modal-section">
+      <div class="modal-section-title">LESSONS LEARNED & CORRECTIVE ACTIONS</div>
+      <div class="modal-lessons" id="m-lessons">—</div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ════════════════════════════════════════════
+   MISSION DATABASE — 40 Real Aerospace Failures
+   ════════════════════════════════════════════ */
+const MISSIONS = [
+  {
+    name:"Challenger STS-51-L", year:1986, agency:"NASA", vehicle:"Space Shuttle Challenger", type:"Crewed Launch Vehicle",
+    category:"structural", severity:"CRITICAL", cost:3200, casualties:7, destination:"LEO / Satellite Deploy",
+    desc:"73 seconds after liftoff, Space Shuttle Challenger broke apart due to failure of an O-ring seal in the right Solid Rocket Booster. Cold overnight temperatures (2°C) had reduced elasticity of the seal, allowing hot combustion gases to escape and structurally compromise the External Tank.",
+    root:"O-ring seal failure in SRB field joint caused by cold temperatures at launch. NASA management overrode engineer objections from Morton Thiokol. Organizational pressure and schedule-driven culture contributed to the launch decision.",
+    lessons:["O-ring material replaced with more temperature-resilient design","Independent safety review panels established","Launch commit criteria revised to include temperature constraints","NASA culture overhauled to support dissenting engineer voices","Escape systems studied for crew survivability"]
+  },
+  {
+    name:"Columbia STS-107", year:2003, agency:"NASA", vehicle:"Space Shuttle Columbia", type:"Crewed Launch Vehicle",
+    category:"structural", severity:"CRITICAL", cost:4700, casualties:7, destination:"LEO Science Mission",
+    desc:"During re-entry, Columbia disintegrated due to damage to the Thermal Protection System's reinforced carbon-carbon leading edge. A foam insulation piece shed from the External Tank at launch had struck the left wing at 530 mph, creating a breach that allowed superheated plasma to penetrate the wing.",
+    root:"Polyurethane foam from bipod ramp on External Tank shed during ascent and struck left wing RCC panel 8. NASA management dismissed the risk as 'in-family' without requesting imaging of the damage. No rescue or repair capability existed.",
+    lessons:["External Tank foam redesigned extensively","On-orbit inspection using boom sensor system mandated","ISS designated as rescue option for future missions","Return-to-Flight task group with independent oversight created","Foam shedding eliminated as flight risk"]
+  },
+  {
+    name:"Apollo 1 / AS-204", year:1967, agency:"NASA", vehicle:"Saturn IB", type:"Crewed Launch Vehicle",
+    category:"design", severity:"CRITICAL", cost:700, casualties:3, destination:"LEO (First Crewed CSM Test)",
+    desc:"A cabin fire erupted during a launch rehearsal test on Pad 34. The pure oxygen atmosphere at 16.5 psi, combined with over 30 km of Teflon-coated wire, Velcro, and other flammable materials, caused a catastrophic flash fire. The inward-opening hatch could not be opened under pressure.",
+    root:"Flammable cabin environment with 100% oxygen atmosphere at high pressure. Excessive use of flammable materials in cockpit during redesign process. An arcing wire bundle under the left-side floor-level equipment bay likely ignited the fire.",
+    lessons:["Oxygen-nitrogen mixed atmosphere adopted for pad operations","Fully flammable-material audit and replacement across CM","Quick-opening outward-swinging hatch redesigned for 5-second egress","Wiring quality and routing standards overhauled","Block II Command Module incorporated all fixes"]
+  },
+  {
+    name:"Mars Climate Orbiter", year:1999, agency:"NASA", vehicle:"Delta II", type:"Robotic Orbiter",
+    category:"software", severity:"HIGH", cost:327, casualties:0, destination:"Mars Orbit (Climate Study)",
+    desc:"MCO entered Mars atmosphere at too low an angle and was destroyed due to a navigation error. Ground software by Lockheed Martin calculated thruster force in pound-force·seconds (lbf·s) while NASA's navigation team expected Newton·seconds (N·s). This unit mismatch caused the spacecraft trajectory to deviate undetected over nine months.",
+    root:"Units mismatch between imperial (lbf·s) and SI (N·s) in the Small Forces software module. The error caused an accumulated trajectory deviation of ~170 km. Interface control document failure and inadequate software testing/validation protocol.",
+    lessons:["Units verification mandated in all interface control documents","Metric system adopted universally for all NASA missions","Software cross-check and independent trajectory verification implemented","Peer review of navigation computations required"]
+  },
+  {
+    name:"Mars Polar Lander", year:1999, agency:"NASA", vehicle:"Delta II", type:"Robotic Lander",
+    category:"software", severity:"HIGH", cost:165, casualties:0, destination:"Mars South Pole",
+    desc:"Contact was lost with MPL just as it approached Mars for landing. The likely cause was a software glitch: spurious signals from leg-deployment sensors generated false 'landing' signals during descent, causing the descent engines to shut down prematurely about 40 m above the surface.",
+    root:"Software interpreted vibrations during landing leg deployment as ground contact, shutting off descent engines 40 m above surface. Pre-launch software testing had not included all sensor-interaction scenarios. Followed just months after MCO loss.",
+    lessons:["Software integration testing must cover all sensor interaction cases","Mission critical command logic requires independent verification","Mars landing system redesigned with more robust EDL algorithms"]
+  },
+  {
+    name:"Vanguard TV3", year:1957, agency:"US Navy/NASA", vehicle:"Vanguard", type:"Uncrewed Launch Vehicle",
+    category:"propulsion", severity:"HIGH", cost:5, casualties:0, destination:"LEO",
+    desc:"Two seconds after liftoff, the rocket lost thrust, sank back onto the pad, and exploded. The first-stage engine suffered a fuel pressure drop in the RP-1 line leading to loss of thrust. The satellite was thrown free and transmitted briefly from the rubble.",
+    root:"Fuel pressure failure in RP-1 propellant feed system to the first-stage engine. Manufacturing defect or loose fitting in propellant line caused pressure loss. Insufficient ground testing of propellant system under flight conditions.",
+    lessons:["Rigorous propellant line inspection protocols established","Pressure transducer monitoring added to feed systems","Vanguard program revised its stage separation and fuel system design"]
+  },
+  {
+    name:"Nedelin Catastrophe (R-16)", year:1960, agency:"USSR (OKB-586)", vehicle:"R-16 ICBM", type:"Ballistic Missile",
+    category:"human", severity:"CRITICAL", cost:50, casualties:126, destination:"ICBM Test Flight",
+    desc:"During a rushed pre-launch preparation at Baikonur, the R-16 ICBM's second-stage engine ignited prematurely while engineers and military personnel were still on the pad. The resulting explosion and fire killed approximately 126 people including Marshal Nedelin. Suppressed for decades by the USSR.",
+    root:"Second-stage engine ignited prematurely due to a pyrotechnic timer malfunction activated by ground crew performing unauthorized checks. Extreme schedule pressure from Marshal Nedelin to launch before the 1960 Revolution anniversary overrode safety protocols.",
+    lessons:["Pad evacuation protocols made mandatory before any engine priming","Command authority for launch separated from political pressure","Propellant loading and arming sequences strictly sequenced with verified pad-clear confirmation"]
+  },
+  {
+    name:"Ariane 5 Flight 501", year:1996, agency:"ESA/Arianespace", vehicle:"Ariane 5", type:"Uncrewed Launch Vehicle",
+    category:"software", severity:"HIGH", cost:500, casualties:0, destination:"GTO",
+    desc:"37 seconds after liftoff, Ariane 5 veered off course and self-destructed. A software exception in the Inertial Reference System (SRI) caused both primary and backup computers to shut down. The exception was caused by a 64-bit floating-point number (horizontal velocity) being converted to a 16-bit signed integer, overflowing the register.",
+    root:"Operand overflow exception in the SRI software: horizontal velocity value exceeded the range of a 16-bit integer. The backup SRI had the identical bug. The SRI software was reused from Ariane 4 without adaptation or exception handling for the larger velocity envelope of Ariane 5.",
+    lessons:["Software validation must cover full flight envelope of the new vehicle","Exception handling must be implemented for all critical computations","Software reuse from different vehicles requires full re-qualification","Independent hardware/software backup must not share identical bugs"]
+  },
+  {
+    name:"Phobos 1 & 2", year:1988, agency:"USSR", vehicle:"Proton-K", type:"Robotic Orbiter",
+    category:"human", severity:"HIGH", cost:200, casualties:0, destination:"Mars/Phobos",
+    desc:"Phobos 1 was lost when a ground operator accidentally uplinked a command disabling the attitude control thrusters. The spacecraft pointed its solar panels away from the Sun and drained its batteries. Phobos 2 reached Mars but contact was lost during final approach to Phobos, likely from on-board computer failure.",
+    root:"For Phobos 1: Operator error — a test command string omitting spacecraft ID was transmitted during routine maintenance, deactivating attitude thrusters. Command verification protocols were absent. For Phobos 2: on-board computer malfunction during Phobos approach.",
+    lessons:["Command uplink verification with spacecraft ID confirmation mandated","Test commands prohibited in operational command queues","Ground control procedures restructured with independent command verification"]
+  },
+  {
+    name:"NOAA-19 Clean Room Incident", year:2003, agency:"NASA/NOAA", vehicle:"—", type:"Satellite (Ground Damage)",
+    category:"human", severity:"HIGH", cost:135, casualties:0, destination:"LEO (Weather Satellite)",
+    desc:"NOAA-N Prime (later NOAA-19) was dropped 1.5 m in its clean room fixture when technicians attempted to rotate it. 24 bolts holding the spacecraft to the fixture had been removed by a different team without documentation. The satellite hit the floor causing $135M in damage and 14-month delay.",
+    root:"Configuration control breakdown: a different team removed 24 bolts to perform unrelated work, then left without replacing or documenting bolt removal. The next team assumed the fixture was secured and began rotation. No 'lock-out/tag-out' or documentation procedure existed for partial disassembly.",
+    lessons:["Lock-out/tag-out procedures mandated for all hardware configuration changes","Shift handover documentation formalized","Pre-lift checklist verification of all fasteners required"]
+  },
+  {
+    name:"Genesis Sample Return Crash", year:2004, agency:"NASA", vehicle:"—", type:"Sample Return Capsule",
+    category:"design", severity:"HIGH", cost:264, casualties:0, destination:"Earth Return (Solar Wind Samples)",
+    desc:"The Genesis sample return capsule slammed into the Utah desert at 311 km/h when its parachutes failed to deploy. The drogue parachute was triggered by a g-switch accelerometer, but the switch had been installed backwards (inverted orientation). The capsule was recovered but 25% of sample wafers were cracked.",
+    root:"G-switch accelerometer for drogue chute deployment was installed backwards (sensing direction inverted). Design drawings showed the correct orientation but the part was ambiguous and could be installed either way. Independent verification of installation orientation was not performed.",
+    lessons:["Asymmetric connector/part design required where orientation is critical","Independent inspection of orientation-sensitive components during integration","Design 'foolproofing' (poka-yoke) for safety-critical components"]
+  },
+  {
+    name:"Mars Observer", year:1993, agency:"NASA", vehicle:"Titan III/TOS", type:"Robotic Orbiter",
+    category:"propulsion", severity:"HIGH", cost:813, casualties:0, destination:"Mars Orbit",
+    desc:"Contact with Mars Observer was lost three days before Mars orbit insertion, likely during pressurization of the propulsion system. The spacecraft was never heard from again. The most probable cause was rupture of a fuel line due to the unusual decision to leave propellants unmixed during cruise.",
+    root:"Propellant system pressurization during tank repressurization likely caused a fuel leak or line rupture due to corrosive propellant chemistry. Decision to not pressurize propellants during cruise (for safety) meant the system was untested in flight before the critical MOI burn.",
+    lessons:["Redundant communication antennas should maintain signal during propulsion maneuvers","Spacecraft systems should be exercised during cruise where possible","Mission-critical sequence should have backup modes for communication loss"]
+  },
+  {
+    name:"SMART-1 Budget Success/Failure", year:2003, agency:"ESA", vehicle:"Ariane 5", type:"Technology Demo",
+    category:"guidance", severity:"LOW", cost:110, casualties:0, destination:"Lunar Orbit",
+    desc:"Partially classified: SMART-1 was largely successful but suffered prolonged operational challenges from ion propulsion anomalies. Included here as a reference for ion thruster commissioning failures under thermal cycling. Eventually completed lunar orbit.",
+    root:"Ion thruster beam neutralizer issues under thermal cycling required repeated resets. Software commanding ion propulsion throttle did not account for cold-start transients in vacuum thermal environment.",
+    lessons:["Thruster thermal cycling testing at system level required","Ion thruster cold-start procedures must be flight-validated","Redundant neutralizer design adopted in subsequent missions"]
+  },
+  {
+    name:"Titan IVB / Milstar Failure", year:1999, agency:"USAF", vehicle:"Titan IVB/IUS", type:"Military Satellite",
+    category:"software", severity:"HIGH", cost:1300, casualties:0, destination:"GEO (Military Comms)",
+    desc:"The Milstar communications satellite was stranded in a low elliptical orbit when the IUS upper stage performed incorrect burns. A software error in the guidance computer caused it to fire the rocket motor at the wrong attitude, depleting propellant and leaving the satellite unusable.",
+    root:"A single erroneous digit in the guidance software (pitch bias parameter incorrectly set) caused the IUS to fire in the wrong attitude. The error had been present in a software update and was not caught during regression testing.",
+    lessons:["Guidance parameter changes require independent numerical verification","Full regression testing required after any software update","Automated parameter range checking added to upload validation"]
+  },
+  {
+    name:"Fobos-Grunt", year:2011, agency:"Roscosmos", vehicle:"Zenit-2", type:"Robotic Sample Return",
+    category:"software", severity:"HIGH", cost:163, casualties:0, destination:"Phobos Sample Return",
+    desc:"Fobos-Grunt (Phobos-Soil) launched successfully but the main propulsion system failed to fire for the trans-Mars injection burn. The spacecraft was stranded in LEO and re-entered after 57 days. The cause was a memory bit-flip in the flight computer due to cosmic radiation (heavy particle hit).",
+    root:"Cosmic ray heavy ion hit caused a bit flip in the spacecraft computer memory, resetting the system at a critical point. The spacecraft lacked radiation-hardened memory with error-correction code (ECC) in its critical flight computers. Software watchdog recovery procedures failed.",
+    lessons:["Radiation-hardened memory with ECC required for deep-space computers","Triple-modular redundancy for critical computing nodes","Ground uplink recovery command capability for computer reset scenarios"]
+  },
+  {
+    name:"Beagle 2 Mars Lander", year:2003, agency:"ESA/UK", vehicle:"Mars Express", type:"Robotic Lander",
+    category:"design", severity:"HIGH", cost:73, casualties:0, destination:"Mars Surface",
+    desc:"Beagle 2 successfully landed on Mars (confirmed by MRO images in 2015) but failed to fully deploy its solar panels. Two or three of the four solar panel 'petals' failed to open correctly, blocking the radio antenna. The spacecraft was visible but silent.",
+    root:"Solar panel deployment mechanism failed, likely due to airbag impact dynamics exceeding design assumptions or a foreign object blocking deployment. The petal mechanism had insufficient margin for the as-landed orientation. Testing on Earth did not reproduce all landing scenarios.",
+    lessons:["Landing dynamics testing must cover full orientation uncertainty space","Solar array deployment mechanisms must be tested after simulated landing shock","Antenna should not be dependent on solar array position for survival mode communications"]
+  },
+  {
+    name:"SpaceX CRS-7 / F9 Explosion", year:2015, agency:"SpaceX", vehicle:"Falcon 9", type:"Cargo Launch Vehicle",
+    category:"structural", severity:"HIGH", cost:260, casualties:0, destination:"ISS",
+    desc:"The Falcon 9 upper stage exploded 139 seconds after liftoff. A steel strut in the liquid oxygen tank section of the second stage failed, releasing a high-pressure helium vessel that breached the LOX tank, causing structural failure. The ISS cargo (Dragon CRS-7) was lost.",
+    root:"A single 2-inch steel strut holding a COPVs (composite overwrapped pressure vessel) failed at ~10,000 lbf — far below its 10,000+ lbf rated strength. The strut had a manufacturing defect causing premature failure. SpaceX had qualified struts from a different supplier batch.",
+    lessons:["Struts in safety-critical roles require 100% proof load testing","Supplier qualification must be maintained per-batch","COPV helium vessels subsequently relocated to prevent LOX contact after F9 AMOS-6 explosion"]
+  },
+  {
+    name:"Falcon 9 / AMOS-6 Explosion", year:2016, agency:"SpaceX", vehicle:"Falcon 9 FT", type:"Commercial Launch Vehicle",
+    category:"propulsion", severity:"HIGH", cost:390, casualties:0, destination:"GEO",
+    desc:"A Falcon 9 exploded on the launch pad during pre-launch static fire propellant loading. A COPV in the second-stage LOX tank buckled due to liquid oxygen accumulation in the carbon fiber over-wrap, causing the vessel to rupture explosively. The pad was severely damaged.",
+    root:"Liquid oxygen became trapped in the composite fiber overwrap of the COPV due to subcooled LOX propellant conditions. When compressed helium was loaded, the LOX ignited with the carbon fiber under pressure. A new COPV loading procedure and design change was required.",
+    lessons:["COPV design changed to titanium liner (no carbon fiber in LOX contact)","Propellant loading temperature and sequencing adjusted","Pad 40 rebuilt; operations moved to Pad 39A during reconstruction"]
+  },
+  {
+    name:"Schiaparelli EDM / ExoMars", year:2016, agency:"ESA/Roscosmos", vehicle:"Proton-M", type:"Robotic Lander",
+    category:"software", severity:"HIGH", cost:300, casualties:0, destination:"Mars Surface",
+    desc:"The Schiaparelli demonstration lander crashed at 300+ km/h 3 km short of the landing target. The IMU saturated during a 1-second rotation, causing the navigation system to calculate a negative altitude (i.e., already below ground). The parachute ejected 3.7 km above surface and engines fired for only 3 seconds instead of 30.",
+    root:"IMU saturation during unexpectedly large rotation event produced measurement overflow. Guidance software interpreted overflow value as indicating the lander had already landed, ejected chute, fired thrusters briefly, then cut power. IMU saturation was not tested as a failure mode.",
+    lessons:["IMU saturation handling must be a tested failure mode","Negative altitude outputs must be rejected by guidance logic as invalid","Independent redundant altitude measurement (radar) must override saturated IMU"]
+  },
+  {
+    name:"Vikram Lander / Chandrayaan-2", year:2019, agency:"ISRO", vehicle:"GSLV Mk III", type:"Robotic Lander",
+    category:"software", severity:"HIGH", cost:140, casualties:0, destination:"Lunar South Pole",
+    desc:"ISRO's Vikram lander deviated from its planned trajectory during the final descent phase. The onboard software attempted corrective burns but could not bring velocity to zero before impact. Contact was lost 2.1 km above the surface; Vikram impacted at excessive velocity.",
+    root:"Software commanding the five throttleable engines could not converge the trajectory in the final braking phase. Velocity deviation exceeded the software's error correction capacity. Chandrayaan-3 corrected with more robust landing software and expanded failure tolerance.",
+    lessons:["Landing software must be validated for a broader range of initial condition deviations","Powered descent must carry extra propellant margin for trajectory correction","ISRO used these lessons to design the successful Chandrayaan-3 Vikram in 2023"]
+  },
+  {
+    name:"ISRO PSLV-C39 / IRNSS-1H", year:2017, agency:"ISRO", vehicle:"PSLV-C39", type:"Navigation Satellite",
+    category:"structural", severity:"HIGH", cost:48, casualties:0, destination:"GEO",
+    desc:"The IRNSS-1H satellite failed to deploy after the heat shield failed to separate due to a manufacturing defect, trapping the satellite inside. Both halves of the payload fairing remained attached and the satellite was left in an unusable orbit.",
+    root:"A clamp band holding the heat shield halves failed to release. Subsequent investigation revealed a manufacturing defect in the separation mechanism (pyrotechnic-based clamp band). The mechanism had passed pre-launch testing but failed in flight.",
+    lessons:["Pyrotechnic separation systems must be tested at flight representative conditions","Fairing separation mechanism quality assurance strengthened","Redundant separation indicators to confirm fairing jettison before stage separation"]
+  },
+  {
+    name:"Luna 15 (Moon Race)", year:1969, agency:"USSR", vehicle:"Proton-K", type:"Robotic Sample Return",
+    category:"guidance", severity:"MEDIUM", cost:40, casualties:0, destination:"Lunar Surface (Sample Return)",
+    desc:"Luna 15 was launched to beat Apollo 11 and return lunar samples. It crashed on the Moon while attempting to land in Mare Crisium, just hours before Armstrong and Aldrin returned to orbit. The terrain mapping was insufficient and the lander struck a slope.",
+    root:"Terrain mapping of the landing site was inadequate. The spacecraft's guidance algorithm did not account for the actual slope angle of the intended landing site. The Soviet program's haste to beat Apollo contributed to insufficient site verification.",
+    lessons:["Landing site terrain characterization required before powered descent initiation","High-resolution reconnaissance passes required for terrain slope verification","Margins for terrain uncertainty must be incorporated in landing sequence design"]
+  },
+  {
+    name:"OrbView-1 / MicrOrbiter", year:1995, agency:"ORBIMAGE", vehicle:"Pegasus-XL", type:"Commercial Imaging Satellite",
+    category:"propulsion", severity:"MEDIUM", cost:18, casualties:0, destination:"LEO",
+    desc:"The first Pegasus-XL launch attempt failed when the first-stage motor experienced combustion instability and the vehicle veered off course. The range safety officer commanded destruct. The root cause was unexpected aeroelastic interaction between the vehicle and Pegasus wing.",
+    root:"Combustion instability in the first-stage solid rocket motor coupled with aeroelastic wing bending, causing guidance divergence. The Pegasus-XL wing was redesigned from the standard Pegasus; aeroelastic analysis was insufficient for XL configuration.",
+    lessons:["Aeroelastic analysis must be performed for modified vehicle configurations","Combustion stability testing required at flight representative scale and conditions","Coupling between structural and propulsive modes must be part of certification"]
+  },
+  {
+    name:"ICE/ISEE-3 Mission End", year:1999, agency:"NASA", vehicle:"—", type:"Solar Wind Observer",
+    category:"comms", severity:"LOW", cost:9, casualties:0, destination:"Heliocentric (Sun-Earth L1)",
+    desc:"ISEE-3, renamed ICE, ran out of maneuvering propellant after successful comet Giacobini-Zinner flyby (1985). Attempts to recapture it in 2014 by a citizen team failed when the required thruster system could not be commanded — NASA had discarded the transmitter equipment in the 1990s.",
+    root:"Mission planning did not preserve the ground infrastructure needed to command the spacecraft beyond its nominal mission. Nitrogen propellant depletion removed maneuver capability. Institutional decision to retire ground hardware without archiving command system details.",
+    lessons:["Ground infrastructure for deep-space assets must be documented and preserved","Spacecraft command capability should be documented for potential future use","Amateur/open-source space communities can extend mission life with proper documentation"]
+  },
+  {
+    name:"Intelsat 708 / Long March 3B", year:1996, agency:"CGWIC", vehicle:"Long March 3B", type:"Commercial Comms Satellite",
+    category:"guidance", severity:"CRITICAL", cost:120, casualties:6, destination:"GEO",
+    desc:"Approximately 2 seconds after liftoff, the Long March 3B began rolling off course. The rocket cleared the launch tower and flew nearly horizontally into a village 1.2 km away, destroying structures and causing at least 6 confirmed deaths (unofficial estimates much higher). The Intelsat 708 payload was destroyed.",
+    root:"Guidance reference platform (inertial platform) malfunctioned at ignition, causing incorrect attitude reference. The autopilot responded to false attitude errors with full roll deflection. The failure was traced to a design vulnerability in the platform's gyroscope circuit.",
+    lessons:["Inertial platform self-test required before commit-to-flight","Range safety procedures require cleared downrange population paths","Launch facilities must have evacuation zones sufficient for off-nominal trajectories"]
+  },
+  {
+    name:"Mars-96 / Mars 8", year:1996, agency:"Russia", vehicle:"Proton-K", type:"Robotic Orbiter",
+    category:"propulsion", severity:"HIGH", cost:280, casualties:0, destination:"Mars Orbit/Surface",
+    desc:"The largest Mars mission launched by Russia failed after the Proton upper stage (Block D-2) underperformed during the trans-Mars injection burn. The spacecraft fell back into Earth's atmosphere and burned up over South America/Pacific, with plutonium-238 RTGs re-entering.",
+    root:"Block D-2 upper stage engine failure: the engine did not ignite properly for the second burn, leaving the spacecraft in an elliptical Earth orbit. Fuel contamination or valve failure in the upper stage propulsion system was suspected.",
+    lessons:["RTG-carrying spacecraft require upper stage engine reliability upgrades","Contingency orbit scenarios needed for spacecraft with hazardous materials","Russia did not fly another dedicated Mars mission after this failure"]
+  },
+  {
+    name:"Globalstar Satellite Anomaly", year:2007, agency:"Globalstar", vehicle:"—", type:"Communications Constellation",
+    category:"design", severity:"HIGH", cost:890, casualties:0, destination:"LEO Constellation",
+    desc:"All 48 operational Globalstar satellites experienced progressive degradation of S-band return link capacity. The solar array junction diodes and S-band patch antenna amplifiers experienced on-orbit degradation faster than predicted, causing severe signal loss.",
+    root:"Solar cell glass cover degraded from trapped particle radiation in the South Atlantic Anomaly. The satellite design underestimated radiation belt dose in the SAA crossing orbit. Inadequate radiation testing of the S-band SSPA components.",
+    lessons:["Orbital radiation environment analysis must include SAA crossing effects","Component radiation testing should reflect actual orbit lifetime dose","Satellite lifetime models must include radiation degradation of antenna systems"]
+  },
+  {
+    name:"DART (Demonstration of Autonomous Rendezvous Technology)", year:2005, agency:"NASA", vehicle:"Pegasus-XL", type:"Technology Demo",
+    category:"software", severity:"MEDIUM", cost:110, casualties:0, destination:"LEO Rendezvous",
+    desc:"DART, designed to demonstrate automated rendezvous with the MUBLCOM satellite, exhausted all its propellant after its GPS navigation system malfunctioned and the vehicle collided with its target satellite. The GPS unit provided incorrect navigation data causing excessive thruster firings.",
+    root:"GPS receiver provided incorrect relative navigation solutions. Software did not verify GPS data against expected spacecraft dynamics. The resulting navigation errors caused the spacecraft to repeatedly fire thrusters to correct false errors, depleting all propellant.",
+    lessons:["Navigation data validation against physics models required","GPS relative navigation must have sanity-check filters","Propellant consumption must be monitored against mission budget with hard cutoffs"]
+  },
+  {
+    name:"Zenit-3SL / Sea Launch Failure", year:2007, agency:"Sea Launch", vehicle:"Zenit-3SL", type:"Commercial Launch Vehicle",
+    category:"propulsion", severity:"HIGH", cost:225, casualties:0, destination:"GEO",
+    desc:"A Zenit-3SL rocket exploded on the sea launch platform Ocean Odyssey after the first-stage engine shut down at ignition. The explosion severely damaged the platform. The NSS-8 satellite was destroyed.",
+    root:"RD-171 first-stage engine shutdown at ignition due to a turbopump malfunction (foreign object or manufacturing defect caused turbine blade damage). The un-ignited propellants then pooled and detonated. The platform required 18 months of repair.",
+    lessons:["Turbopump FOD inspection at manufacturing and integration required","Engine ignition confirmation systems need sub-100ms response for abort","Sea launch platform required comprehensive structural reinforcement"]
+  },
+  {
+    name:"Hitomi (ASTRO-H) Spacecraft", year:2016, agency:"JAXA", vehicle:"H-IIA", type:"X-ray Observatory",
+    category:"software", severity:"HIGH", cost:286, casualties:0, destination:"LEO Science",
+    desc:"JAXA's Hitomi X-ray telescope broke apart on-orbit 38 days after launch. A software commanding error caused the Attitude Control System to incorrectly activate reaction control thrusters. The thrusters spun the spacecraft up instead of arresting rotation, until solar array panels broke off from centrifugal force.",
+    root:"Star tracker data error caused a false attitude estimate, which the ACS accepted without cross-checking. The RCS fired to correct a false roll rate, but the system had a sign error in the thruster polarity, so it amplified rotation instead. Both triggered simultaneously.",
+    lessons:["ACS data validity checking must reject star tracker outliers","Thruster polarity verification required in simulation and in-flight checkout","Rate limit safeguards must cap maximum spin rate regardless of ACS command"]
+  },
+  {
+    name:"Inmarsat 3-F4 / Atlas IIA Payload Loss", year:1998, agency:"Lockheed Martin/Inmarsat", vehicle:"Atlas IIA", type:"Comms Satellite",
+    category:"propulsion", severity:"HIGH", cost:350, casualties:0, destination:"GEO",
+    desc:"The Inmarsat III F4 satellite suffered an apogee kick motor failure that left it in an incorrect orbit. The bipropellant AKM underperformed due to a stuck thruster valve, leaving the satellite with insufficient fuel to reach GEO. The satellite provided reduced service from a low orbit.",
+    root:"Bipropellant apogee kick motor thruster valve did not fully open due to particulate contamination from manufacturing. Propellant flow restriction reduced thrust, leaving the satellite short of GEO.",
+    lessons:["Propellant system cleanliness protocols tightened","Thruster valve proof testing under representative pressure and temperature required","On-orbit fuel budget analysis before each orbit raise burn required"]
+  },
+  {
+    name:"Naro-1 (KSLV-1) Failures", year:2009, agency:"KARI/Russia", vehicle:"Naro-1", type:"Uncrewed Launch Vehicle",
+    category:"structural", severity:"HIGH", cost:200, casualties:0, destination:"LEO",
+    desc:"South Korea's first rocket attempt failed to reach orbit when one of two payload fairings failed to separate. The excess mass prevented the second stage from achieving orbital velocity. A second attempt in 2010 failed when the rocket exploded 137 seconds after launch due to propulsion issues.",
+    root:"First flight: Fairing separation mechanism failed (one half did not jettison). Second flight: First-stage engine combustion instability. Both traced to insufficient system-level testing of Korean-developed components integrated with Russian first stage.",
+    lessons:["Fairing separation mechanism must be tested with flight-representative pyrotechnics","Bi-national spacecraft integration requires joint system-level testing","Engine combustion stability must be verified across full throttle range"]
+  },
+  {
+    name:"EchoStar XIX / Hughes HS-702 Malfunction", year:2017, agency:"EchoStar", vehicle:"—", type:"Comms Satellite",
+    category:"design", severity:"MEDIUM", cost:400, casualties:0, destination:"GEO",
+    desc:"EchoStar XIX suffered premature degradation of its Ka-band spot beam antennas and power subsystem within 3 years of launch, well before its 15-year design life. The satellite continued operating at reduced capacity.",
+    root:"Unanticipated thermal cycling effects on the phased array Ka-band antenna elements and power conditioning electronics. Thermal analysis did not adequately model antenna panel temperature swings through GEO eclipse cycles.",
+    lessons:["Thermal analysis must include eclipse cycle-induced thermal fatigue of antenna structures","Component-level thermal cycling testing at satellite-representative duty cycles required","Monitoring of antenna performance vs time required for early anomaly detection"]
+  },
+  {
+    name:"AEHF-1 Anomaly", year:2010, agency:"USAF/Lockheed Martin", vehicle:"Atlas V 531", type:"Military Comms Satellite",
+    category:"propulsion", severity:"HIGH", cost:1750, casualties:0, destination:"GEO",
+    desc:"AEHF-1 suffered a liquid apogee engine failure when a piece of debris blocked a propellant filter, starving the engine. The satellite used its smaller Hall thrusters and reaction control system over 14 months to achieve GEO — a remarkable orbital recovery but a $1.75B satellite nearly lost.",
+    root:"A fragment of Teflon tubing from a propellant line became lodged in the LAE filter during satellite integration. Particulate contamination was not detected during pre-launch propulsion system testing.",
+    lessons:["Post-integration propellant system flush and filter inspection required","Teflon-lined tubing specifications tightened to prevent particle generation","Hall thruster backup orbit-raising capability added to future GEO satellites"]
+  },
+  {
+    name:"Chandrayaan-1 Premature Mission End", year:2008, agency:"ISRO", vehicle:"PSLV-C11", type:"Lunar Orbiter",
+    category:"environmental", severity:"MEDIUM", cost:80, casualties:0, destination:"Lunar Orbit",
+    desc:"ISRO's first lunar mission operated for 312 days — only 40% of its planned 2-year mission. The spacecraft suffered severe overheating beyond design limits, damaging star trackers and computers. Communication was eventually lost. The mission discovered water on the Moon before failing.",
+    root:"The spacecraft's thermal control system was unable to cope with the thermal environment in lunar polar orbit. The spacecraft temperature rose 50°C above design assumptions. The solar array also degraded faster than expected due to radiation in the lunar environment.",
+    lessons:["Lunar orbit thermal environment requires more conservative thermal design margins","Radiation-hardened electronics critical for extended lunar surface/orbit operations","ISRO incorporated lessons into Chandrayaan-2 and -3 thermal design"]
+  },
+  {
+    name:"JAXA H3 / ALOS-3 Failure", year:2023, agency:"JAXA", vehicle:"H3", type:"Uncrewed Launch Vehicle",
+    category:"propulsion", severity:"HIGH", cost:350, casualties:0, destination:"LEO (Earth Obs.)",
+    desc:"JAXA's new H3 rocket failed on its inaugural flight. After the first stage performed nominally, the second stage LE-5B-3 engine failed to ignite. JAXA issued a flight termination command. ALOS-3 Earth observation satellite was lost.",
+    root:"Electrical system fault in the LE-5B-3 second-stage ignition circuit — a pyrotechnic device (ordnance) failed to fire due to an overcurrent protection circuit triggering. Investigation found insufficient current margin in the ignition circuit design for the specific ordnance used.",
+    lessons:["Ignition circuit current margin must be validated with worst-case ordnance impedance","Engine ignition system must be tested with flight-representative electrical harness","H3 Flight 2 succeeded in Feb 2024 after circuit redesign"]
+  },
+  {
+    name:"Peregrine Mission One (Commercial Lander)", year:2024, agency:"Astrobotic/NASA CLPS", vehicle:"Vulcan Centaur", type:"Commercial Lunar Lander",
+    category:"propulsion", severity:"HIGH", cost:108, casualties:0, destination:"Lunar Surface",
+    desc:"Astrobotic's Peregrine Mission One suffered a propellant leak hours after launch. A faulty valve allowed helium pressurant to mix with oxidizer in the propulsion system, causing a leak that steadily vented propellant into space. The spacecraft could not achieve a stable Sun-pointing attitude and lunar landing was abandoned. Peregrine re-entered Earth atmosphere.",
+    root:"A valve in the propulsion system that should have remained closed failed to seal, allowing helium gas to mix with oxidizer propellant. The valve design had an inadequate seal specification. The propellant leak caused continuous attitude disturbances and thermal asymmetry.",
+    lessons:["Valve seal qualification must be tested with full propellant chemistry compatibility","Commercial lunar payload services require robust propulsion system testing","Leak detection sensors required in propulsion bay for early warning"]
+  },
+];
+
+/* ════════════════════ STATE ════════════════════ */
+let activeCategories = new Set();
+let activeAgencies    = new Set();
+let activeEra         = 'ALL';
+let activeSev         = 'ALL';
+let filteredMissions  = [...MISSIONS];
+
+/* ════════════════════ INIT ════════════════════ */
+window.addEventListener('DOMContentLoaded', () => {
+  buildStarfield();
+  buildFilters();
+  updateSidebar();
+  applyFilters();
+  setTimeout(buildCharts, 200);
+  buildTimeline();
+  buildPatterns();
+  buildInsights();
+  document.getElementById('mission-count').textContent = MISSIONS.length;
+});
+
+function buildStarfield(){
+  const sf = document.getElementById('starfield');
+  for(let i=0;i<180;i++){
+    const s = document.createElement('div');
+    s.className='star';
+    const sz = Math.random()*2.5+0.5;
+    s.style.cssText=`width:${sz}px;height:${sz}px;top:${Math.random()*100}%;left:${Math.random()*100}%;--d:${(Math.random()*4+1).toFixed(1)}s;--del:${(Math.random()*4).toFixed(1)}s;--min:${(Math.random()*0.2).toFixed(2)};--max:${(Math.random()*0.7+0.3).toFixed(2)};background:rgba(${Math.random()>0.7?'180,220,255':'255,255,255'},0.9);`;
+    sf.appendChild(s);
+  }
+}
+
+function buildFilters(){
+  const cats = [...new Set(MISSIONS.map(m=>m.category))];
+  const catEl = document.getElementById('cat-filters');
+  cats.forEach(c=>{
+    activeCategories.add(c);
+    const b = document.createElement('button');
+    b.className='tag-btn on'; b.textContent=c.toUpperCase(); b.dataset.cat=c;
+    b.onclick=()=>toggleCat(b);
+    catEl.appendChild(b);
+  });
+
+  const agencies = [...new Set(MISSIONS.map(m=>m.agency))].slice(0,8);
+  const agEl = document.getElementById('agency-filters');
+  agencies.forEach(a=>{
+    activeAgencies.add(a);
+    const b = document.createElement('button');
+    b.className='tag-btn on'; b.textContent=a.length>12?a.slice(0,12)+'…':a; b.dataset.agency=a;
+    b.onclick=()=>toggleAgency(b);
+    agEl.appendChild(b);
+  });
+  // Add "ALL" button for agencies not in top 8
+  MISSIONS.forEach(m=>activeAgencies.add(m.agency));
+}
+
+function toggleCat(btn){
+  const c = btn.dataset.cat;
+  if(btn.classList.contains('on')){ btn.classList.remove('on'); activeCategories.delete(c); }
+  else { btn.classList.add('on'); activeCategories.add(c); }
+  applyFilters();
+}
+function toggleAgency(btn){
+  const a = btn.dataset.agency;
+  if(btn.classList.contains('on')){ btn.classList.remove('on'); activeAgencies.delete(a); }
+  else { btn.classList.add('on'); activeAgencies.add(a); }
+  applyFilters();
+}
+function toggleEra(btn){
+  document.querySelectorAll('#era-filters .tag-btn').forEach(b=>b.classList.remove('on'));
+  btn.classList.add('on'); activeEra=btn.dataset.era; applyFilters();
+}
+function toggleSev(btn){
+  document.querySelectorAll('#sev-filters .tag-btn').forEach(b=>b.classList.remove('on'));
+  btn.classList.add('on'); activeSev=btn.dataset.sev; applyFilters();
+}
+
+function applyFilters(){
+  const q = document.getElementById('search-input').value.toLowerCase();
+  filteredMissions = MISSIONS.filter(m=>{
+    if(!activeCategories.has(m.category)) return false;
+    if(!activeAgencies.has(m.agency)) return false;
+    if(activeSev!=='ALL' && m.severity!==activeSev) return false;
+    if(activeEra!=='ALL'){
+      const [s,e]=activeEra.split('-').map(Number);
+      if(m.year<s||m.year>e) return false;
+    }
+    if(q && !m.name.toLowerCase().includes(q) && !m.vehicle.toLowerCase().includes(q) && !m.agency.toLowerCase().includes(q)) return false;
+    return true;
+  });
+
+  const sort = document.getElementById('sort-select')?.value||'year-desc';
+  filteredMissions.sort((a,b)=>{
+    if(sort==='year-desc') return b.year-a.year;
+    if(sort==='year-asc')  return a.year-b.year;
+    if(sort==='cost-desc') return b.cost-a.cost;
+    if(sort==='name')      return a.name.localeCompare(b.name);
+    return 0;
+  });
+
+  renderTable();
+  updateSidebar();
+}
+
+function updateSidebar(){
+  const total = MISSIONS.length;
+  const deaths = MISSIONS.reduce((s,m)=>s+m.casualties,0);
+  const cost = (MISSIONS.reduce((s,m)=>s+m.cost,0)/1000).toFixed(1);
+  document.getElementById('sb-total').textContent = total;
+  document.getElementById('sb-deaths').textContent = deaths;
+  document.getElementById('sb-cost').textContent  = '$'+cost+'B';
+  document.getElementById('sb-filtered').textContent = filteredMissions.length;
+}
+
+function renderTable(){
+  const tbody = document.getElementById('mission-tbody');
+  const shown = document.getElementById('shown-count');
+  const tot   = document.getElementById('total-count');
+  if(shown) shown.textContent = filteredMissions.length;
+  if(tot) tot.textContent = MISSIONS.length;
+  tbody.innerHTML = filteredMissions.map((m,i)=>`
+    <tr>
+      <td><strong>${m.name}</strong></td>
+      <td><span style="font-family:var(--font-mono);color:var(--accent2)">${m.year}</span></td>
+      <td>${m.agency}</td>
+      <td style="font-size:0.73rem;color:var(--text-dim)">${m.vehicle}</td>
+      <td><span class="fail-badge badge-${m.category}">${m.category.toUpperCase()}</span></td>
+      <td><span class="severity-dot sev-${m.severity.toLowerCase()}"></span>${m.severity}</td>
+      <td style="font-family:var(--font-mono);color:var(--accent3)">$${m.cost}M</td>
+      <td><button class="row-btn" onclick="openModal(${MISSIONS.indexOf(m)})">VIEW →</button></td>
+    </tr>
+  `).join('');
+}
+
+/* ════════════════════ MODAL ════════════════════ */
+function openModal(idx){
+  const m = MISSIONS[idx];
+  document.getElementById('m-name').textContent   = m.name;
+  document.getElementById('m-meta').textContent   = `${m.year} · ${m.agency} · ${m.type}`;
+  document.getElementById('m-cat').innerHTML      = `<span class="fail-badge badge-${m.category}">${m.category.toUpperCase()}</span>`;
+  document.getElementById('m-sev').innerHTML      = `<span class="severity-dot sev-${m.severity.toLowerCase()}"></span>${m.severity}`;
+  document.getElementById('m-vehicle').textContent= m.vehicle;
+  document.getElementById('m-cost').textContent   = `$${m.cost}M estimated`;
+  document.getElementById('m-dest').textContent   = m.destination;
+  document.getElementById('m-cas').innerHTML      = m.casualties > 0 ? `<span style="color:var(--danger)">⚠ ${m.casualties} fatalities</span>` : `<span style="color:var(--accent3)">No casualties</span>`;
+  document.getElementById('m-desc').textContent   = m.desc;
+  document.getElementById('m-root').textContent   = m.root;
+  document.getElementById('m-lessons').innerHTML  = m.lessons.map(l=>`<div class="lesson-item"><span>${l}</span></div>`).join('');
+  document.getElementById('detail-modal').classList.add('open');
+}
+function closeModal(){
+  document.getElementById('detail-modal').classList.remove('open');
+}
+document.getElementById('detail-modal').addEventListener('click',e=>{if(e.target===e.currentTarget)closeModal();});
+
+/* ════════════════════ CHARTS ════════════════════ */
+const COLORS = ['#ff6b35','#00d4f0','#00e07a','#f5c518','#a855f7','#3b82f6','#ec4899','#14b8a6'];
+
+function drawDonut(canvasId, labels, data, colors){
+  const canvas = document.getElementById(canvasId);
+  if(!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const W=canvas.offsetWidth; canvas.width=W; canvas.height=parseInt(canvas.getAttribute('height')||180);
+  const H=canvas.height;
+  const cx=W/2, cy=H/2, r=Math.min(cx,cy)-16, ri=r*0.55;
+  const total=data.reduce((a,b)=>a+b,0);
+  let angle=-Math.PI/2;
+  data.forEach((d,i)=>{
+    const slice=(d/total)*Math.PI*2;
+    ctx.beginPath(); ctx.moveTo(cx,cy);
+    ctx.arc(cx,cy,r,angle,angle+slice);
+    ctx.closePath(); ctx.fillStyle=colors[i%colors.length]; ctx.fill();
+    angle+=slice;
+  });
+  ctx.beginPath(); ctx.arc(cx,cy,ri,0,Math.PI*2);
+  ctx.fillStyle='#03080f'; ctx.fill();
+  ctx.fillStyle='#c8dff0'; ctx.font='bold 11px Orbitron,monospace'; ctx.textAlign='center';
+  ctx.fillText(total,'CX',cy-4); ctx.fillText('TOTAL',cx,cy+12);
+  ctx.font='9px Space Mono,monospace'; ctx.fillStyle='#6a8aaa'; ctx.fillText('MISSIONS',cx,cy+24);
+  // Legend
+  const legX=W*0.02, legY=10;
+  labels.forEach((l,i)=>{
+    const lx=legX+(i%2)*W/2, ly=legY+Math.floor(i/2)*20;
+    ctx.fillStyle=colors[i%colors.length]; ctx.fillRect(lx,ly,8,8);
+    ctx.fillStyle='#8aa0b8'; ctx.font='8px Space Mono,monospace'; ctx.textAlign='left';
+    ctx.fillText(`${l}: ${data[i]}`,lx+12,ly+8);
+  });
+}
+
+function drawBar(canvasId, labels, data, color, horizontal=false){
+  const canvas=document.getElementById(canvasId); if(!canvas)return;
+  const ctx=canvas.getContext('2d');
+  const W=canvas.offsetWidth; canvas.width=W; canvas.height=parseInt(canvas.getAttribute('height')||180);
+  const H=canvas.height;
+  const pad={t:10,r:10,b:horizontal?40:30,l:horizontal?100:40};
+  const chartW=W-pad.l-pad.r, chartH=H-pad.t-pad.b;
+  const max=Math.max(...data)*1.1||1;
+  ctx.fillStyle='#03080f'; ctx.fillRect(0,0,W,H);
+  if(horizontal){
+    const bH=chartH/labels.length*0.65;
+    labels.forEach((l,i)=>{
+      const bW=(data[i]/max)*chartW;
+      const y=pad.t+i*(chartH/labels.length)+(chartH/labels.length-bH)/2;
+      const grad=ctx.createLinearGradient(pad.l,0,pad.l+bW,0);
+      grad.addColorStop(0,color); grad.addColorStop(1,color+'44');
+      ctx.fillStyle=grad; ctx.fillRect(pad.l,y,bW,bH);
+      ctx.fillStyle='#8aa0b8'; ctx.font='8px Space Mono'; ctx.textAlign='right';
+      ctx.fillText(l,pad.l-4,y+bH/2+3);
+      ctx.fillStyle='#c8dff0'; ctx.textAlign='left';
+      ctx.fillText(data[i],pad.l+bW+4,y+bH/2+3);
+    });
+  } else {
+    const bW=chartW/labels.length*0.65;
+    labels.forEach((l,i)=>{
+      const bH=(data[i]/max)*chartH;
+      const x=pad.l+i*(chartW/labels.length)+(chartW/labels.length-bW)/2;
+      const grad=ctx.createLinearGradient(0,pad.t+chartH-bH,0,pad.t+chartH);
+      grad.addColorStop(0,typeof color==='string'?color:color[i%color.length]);
+      grad.addColorStop(1,(typeof color==='string'?color:color[i%color.length])+'33');
+      ctx.fillStyle=grad; ctx.fillRect(x,pad.t+chartH-bH,bW,bH);
+      ctx.fillStyle='#8aa0b8'; ctx.font='7px Space Mono'; ctx.textAlign='center';
+      ctx.fillText(l.length>6?l.slice(0,6)+'…':l,x+bW/2,H-pad.b+12);
+      ctx.fillStyle='#c8dff0'; ctx.fillText(data[i],x+bW/2,pad.t+chartH-bH-4);
+    });
+  }
+  ctx.strokeStyle='rgba(255,107,53,0.2)'; ctx.beginPath(); ctx.moveTo(pad.l,pad.t); ctx.lineTo(pad.l,pad.t+chartH); ctx.lineTo(pad.l+chartW,pad.t+chartH); ctx.stroke();
+}
+
+function buildCharts(){
+  // DONUT - Category
+  const cats={};
+  MISSIONS.forEach(m=>cats[m.category]=(cats[m.category]||0)+1);
+  const catKeys=Object.keys(cats), catVals=catKeys.map(k=>cats[k]);
+  drawDonut('chart-donut', catKeys.map(k=>k.toUpperCase()), catVals, COLORS);
+
+  // SEV bar
+  const sevs={CRITICAL:0,HIGH:0,MEDIUM:0,LOW:0};
+  MISSIONS.forEach(m=>sevs[m.severity]=(sevs[m.severity]||0)+1);
+  drawBar('chart-sev',Object.keys(sevs),Object.values(sevs),['#ff3b3b','#ff6b35','#f5c518','#00e07a']);
+
+  // Agency bar
+  const agC={};
+  MISSIONS.forEach(m=>agC[m.agency]=(agC[m.agency]||0)+1);
+  const agSorted=Object.entries(agC).sort((a,b)=>b[1]-a[1]).slice(0,7);
+  drawBar('chart-agency',agSorted.map(a=>a[0].slice(0,10)),agSorted.map(a=>a[1]),'#00d4f0',true);
+
+  // Timeline
+  const decades={};
+  MISSIONS.forEach(m=>{const d=Math.floor(m.year/10)*10; decades[d]=(decades[d]||0)+1;});
+  const dKeys=Object.keys(decades).sort(), dVals=dKeys.map(k=>decades[k]);
+  drawBar('chart-timeline',dKeys.map(d=>d+'s'),dVals,'#ff6b35');
+
+  // Cost by category
+  const costC={};
+  MISSIONS.forEach(m=>costC[m.category]=(costC[m.category]||0)+m.cost);
+  const cSorted=Object.entries(costC).sort((a,b)=>b[1]-a[1]);
+  drawBar('chart-cost',cSorted.map(a=>a[0].toUpperCase()),cSorted.map(a=>Math.round(a[1]/1000*10)/10),COLORS);
+
+  // Mission type
+  const typeC={};
+  MISSIONS.forEach(m=>typeC[m.type]=(typeC[m.type]||0)+1);
+  const tKeys=Object.keys(typeC), tVals=tKeys.map(k=>typeC[k]);
+  drawDonut('chart-mtype',tKeys.map(k=>k.slice(0,15)),tVals,COLORS.slice(2));
+
+  // Pattern matrix (radar-style bar)
+  const matrixCats=['propulsion','software','structural','human','guidance','design','environmental','comms'];
+  const matrixData=matrixCats.map(c=>MISSIONS.filter(m=>m.category===c).length);
+  drawBar('chart-matrix',matrixCats.map(c=>c.toUpperCase()),matrixData,COLORS,false);
+}
+
+/* ════════════════════ TIMELINE ════════════════════ */
+function buildTimeline(){
+  const wrap=document.getElementById('timeline-wrap');
+  const sorted=[...MISSIONS].sort((a,b)=>a.year-b.year);
+  wrap.innerHTML=sorted.map(m=>`
+    <div class="tl-item">
+      <div class="tl-dot"></div>
+      <div class="tl-year">${m.year}</div>
+      <div class="tl-card" onclick="openModal(${MISSIONS.indexOf(m)})">
+        <div class="tl-name">${m.name}</div>
+        <div class="tl-desc">${m.desc.slice(0,120)}…</div>
+        <div class="tl-agency">${m.agency} · <span class="fail-badge badge-${m.category}">${m.category.toUpperCase()}</span>${m.casualties>0?` · <span style="color:var(--danger)">⚠ ${m.casualties} KIA</span>`:''}</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+/* ════════════════════ PATTERNS ════════════════════ */
+function buildPatterns(){
+  const cats=['propulsion','software','structural','human','guidance','design','environmental','comms'];
+  const icons={propulsion:'🔥',software:'💻',structural:'🔩',human:'👤',guidance:'🧭',design:'📐',environmental:'🌡',comms:'📡'};
+  const grid=document.getElementById('pattern-grid');
+  const total=MISSIONS.length;
+  grid.innerHTML=cats.map(c=>{
+    const count=MISSIONS.filter(m=>m.category===c).length;
+    const pct=Math.round(count/total*100);
+    const cost=MISSIONS.filter(m=>m.category===c).reduce((s,m)=>s+m.cost,0);
+    return `<div class="pattern-card">
+      <div class="pattern-icon">${icons[c]||'🛸'}</div>
+      <div class="pattern-name">${c.toUpperCase()}</div>
+      <div class="pattern-count">${count}</div>
+      <div class="pattern-pct">${pct}% of failures · $${(cost/1000).toFixed(1)}B lost</div>
+      <div class="pattern-bar"><div class="pattern-fill" style="width:${pct}%"></div></div>
+    </div>`;
+  }).join('');
+  setTimeout(()=>{document.querySelectorAll('.pattern-fill').forEach(f=>{f.style.width=f.style.width;});},100);
+}
+
+function buildInsights(){
+  const insights=[
+    "Software/guidance failures have the highest count (combined 30%+) but are most preventable through rigorous testing and redundancy",
+    "Propulsion failures account for the highest total financial loss across all categories (~$3B+), driven by catastrophic vehicle explosions",
+    "Human factors failures (operator error, management override) consistently involve schedule pressure overriding engineering judgment",
+    "Structural failures carry the highest human cost — both Challenger and Columbia disasters account for all 17 fatalities in the dataset",
+    "The 1990s saw the peak failure rate for software-related losses, correlating with rapid complexity growth before modern software engineering practices",
+    "Post-2010 commercial missions show higher propulsion failure rates, reflecting early-stage private launch system maturation",
+    "Design failures cluster around single-point failure modes — switches, valves, and connectors — suggesting inadequate FMEA processes",
+    "Environmental failures are under-represented due to difficulty of attribution — actual rate is likely higher when combined with 'design' category"
+  ];
+  document.getElementById('insight-list').innerHTML=insights.map(ins=>`
+    <div class="lesson-item" style="margin-bottom:0.5rem;font-size:0.82rem;color:var(--text-main);">${ins}</div>
+  `).join('');
+}
+
+/* ════════════════════ TAB SWITCHING ════════════════════ */
+function switchTab(tab){
+  document.querySelectorAll('.tab-content').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.tab-btn,.nav-btn').forEach(b=>{
+    if(b.onclick&&b.onclick.toString().includes(`'${tab}'`)) b.classList.add('active');
+    else b.classList.remove('active');
+  });
+  const el=document.getElementById('tab-'+tab);
+  if(el){ el.classList.add('active'); if(tab==='dashboard') setTimeout(buildCharts,100); }
+}
+
+/* ════════════════════ AI ANALYSIS ════════════════════ */
+function setPrompt(txt){ document.getElementById('ai-prompt').value=txt; }
+
+async function runAI(){
+  const prompt = document.getElementById('ai-prompt').value.trim();
+  if(!prompt) return;
+  const btn = document.getElementById('ai-run-btn');
+  const output = document.getElementById('ai-output');
+  btn.disabled=true; btn.textContent='◌ ANALYZING…';
+  output.innerHTML='<div class="ai-thinking">⬝ Claude is analyzing the mission failure database…</div>';
+
+  // Build context summary
+  const ctx = MISSIONS.map(m=>`Mission: ${m.name} (${m.year}) | Agency: ${m.agency} | Category: ${m.category} | Severity: ${m.severity} | Cost: $${m.cost}M | Casualties: ${m.casualties} | Root: ${m.root.slice(0,120)}`).join('\n');
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+        model:'claude-sonnet-4-20250514',
+        max_tokens:1000,
+        system:`You are an aerospace failure analysis expert with deep knowledge of spacecraft engineering, mission failures, and systems safety. You have been provided the following curated database of ${MISSIONS.length} real aerospace mission failures:\n\n${ctx}\n\nProvide concise, technically precise, engineering-grade analysis. Use markdown bold for key terms. Refer to specific missions by name where relevant.`,
+        messages:[{role:'user',content:prompt}]
+      })
+    });
+    const data = await res.json();
+    const text = data.content?.filter(b=>b.type==='text').map(b=>b.text).join('')||'No response received.';
+    output.innerHTML = text.replace(/\*\*(.*?)\*\*/g,'<strong style="color:var(--accent1)">$1</strong>').replace(/\n/g,'<br>');
+  } catch(e){
+    output.innerHTML = `<span style="color:var(--danger)">API error: ${e.message}. Ensure you are using this artifact within Claude.ai.</span>`;
+  }
+  btn.disabled=false; btn.textContent='▶ ANALYZE';
+}
+
+/* ════════════════════ REPORT GENERATION ════════════════════ */
+function generateReport(){
+  const cats={};
+  MISSIONS.forEach(m=>cats[m.category]=(cats[m.category]||0)+1);
+  const totalCost=MISSIONS.reduce((s,m)=>s+m.cost,0);
+  const totalDeaths=MISSIONS.reduce((s,m)=>s+m.casualties,0);
+  const topFail=Object.entries(cats).sort((a,b)=>b[1]-a[1])[0];
+
+  const html=`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>AstroFlow — Mission Failure Analysis Report</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Space+Mono:wght@400;700&family=Rajdhani:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;} body{font-family:'Rajdhani',sans-serif;background:#fff;color:#1a1a2e;padding:40px;max-width:1000px;margin:0 auto;}
+h1{font-family:'Orbitron',monospace;font-size:2rem;color:#ff6b35;margin-bottom:4px;} .sub{color:#888;font-family:'Space Mono';font-size:0.7rem;margin-bottom:30px;}
+h2{font-family:'Orbitron',monospace;font-size:1rem;color:#1a1a2e;border-bottom:2px solid #ff6b35;padding-bottom:6px;margin:28px 0 14px;}
+.kpi-row{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin:20px 0;}
+.kpi{background:#f8f9fa;border:1px solid #eee;border-radius:8px;padding:16px;border-top:3px solid #ff6b35;}
+.kpi-v{font-family:'Orbitron',monospace;font-size:1.6rem;color:#ff6b35;font-weight:900;}
+.kpi-l{font-family:'Space Mono';font-size:0.6rem;color:#888;margin-top:4px;}
+table{width:100%;border-collapse:collapse;font-size:0.8rem;margin:10px 0;}
+th{background:#1a1a2e;color:#fff;font-family:'Space Mono';font-size:0.6rem;padding:8px 10px;text-align:left;}
+td{padding:7px 10px;border-bottom:1px solid #eee;}
+tr:nth-child(even) td{background:#f8f9fa;}
+.badge{display:inline-block;padding:2px 6px;border-radius:3px;font-size:0.6rem;font-family:'Space Mono';font-weight:700;}
+.badge-p{background:#fff0eb;color:#ff6b35;} .badge-s{background:#e8f9fd;color:#00aed0;} .badge-st{background:#fefce8;color:#9a7d00;} .badge-h{background:#f5f0ff;color:#7030a0;} .badge-g{background:#e8fff4;color:#008c4a;} .badge-d{background:#fff0f2;color:#c0004a;}
+.insight-box{background:#f0faf5;border:1px solid #b2e8d0;border-radius:6px;padding:16px;margin:10px 0;}
+.insight-item{margin-bottom:6px;font-size:0.82rem;color:#1a3328;padding-left:14px;position:relative;}
+.insight-item::before{content:'›';position:absolute;left:0;color:#00a060;font-weight:700;}
+footer{margin-top:40px;padding-top:16px;border-top:1px solid #eee;font-family:'Space Mono';font-size:0.6rem;color:#888;text-align:center;}
+@media print{body{padding:20px;}.kpi-row{gap:10px;}}
+</style></head><body>
+<h1>ASTROFLOW v2.0</h1>
+<div class="sub">AEROSPACE MISSION FAILURE ANALYSIS REPORT · GENERATED ${new Date().toISOString().slice(0,10)} · ${MISSIONS.length} MISSIONS INDEXED</div>
+<h2>EXECUTIVE SUMMARY</h2>
+<div class="kpi-row">
+<div class="kpi"><div class="kpi-v">${MISSIONS.length}</div><div class="kpi-l">MISSIONS ANALYZED</div></div>
+<div class="kpi"><div class="kpi-v">$${(totalCost/1000).toFixed(1)}B</div><div class="kpi-l">ESTIMATED TOTAL LOSS</div></div>
+<div class="kpi"><div class="kpi-v">${totalDeaths}</div><div class="kpi-l">TOTAL CASUALTIES</div></div>
+<div class="kpi"><div class="kpi-v">${topFail[0].toUpperCase()}</div><div class="kpi-l">TOP FAILURE CATEGORY (${topFail[1]} missions)</div></div>
+</div>
+<p style="font-size:0.85rem;line-height:1.7;color:#333;margin-bottom:10px;">
+This report synthesizes ${MISSIONS.length} real aerospace mission failures spanning 1957–2024 across NASA, ESA, Roscosmos, ISRO, JAXA, and commercial operators. The dataset covers launch vehicle failures, spacecraft anomalies, in-flight failures, and ground incidents with an estimated combined financial loss of $${(totalCost/1000).toFixed(1)} billion and ${totalDeaths} confirmed fatalities.
+</p>
+<h2>FAILURE CATEGORY BREAKDOWN</h2>
+<table><thead><tr><th>CATEGORY</th><th>MISSIONS</th><th>% OF TOTAL</th><th>TOTAL COST LOST</th><th>CASUALTIES</th></tr></thead><tbody>
+${Object.entries(cats).sort((a,b)=>b[1]-a[1]).map(([c,n])=>{
+  const cost=MISSIONS.filter(m=>m.category===c).reduce((s,m)=>s+m.cost,0);
+  const deaths=MISSIONS.filter(m=>m.category===c).reduce((s,m)=>s+m.casualties,0);
+  const pct=Math.round(n/MISSIONS.length*100);
+  return `<tr><td><span class="badge badge-p">${c.toUpperCase()}</span></td><td>${n}</td><td>${pct}%</td><td>$${(cost/1000).toFixed(1)}B</td><td>${deaths}</td></tr>`;
+}).join('')}
+</tbody></table>
+<h2>COMPLETE MISSION FAILURE DATABASE</h2>
+<table><thead><tr><th>MISSION NAME</th><th>YEAR</th><th>AGENCY</th><th>CATEGORY</th><th>SEVERITY</th><th>COST ($M)</th><th>CASUALTIES</th></tr></thead><tbody>
+${MISSIONS.sort((a,b)=>b.year-a.year).map(m=>`
+<tr><td><strong>${m.name}</strong></td><td>${m.year}</td><td>${m.agency}</td><td><span class="badge badge-p">${m.category}</span></td><td>${m.severity}</td><td>$${m.cost}M</td><td>${m.casualties||'—'}</td></tr>
+<tr><td colspan="7" style="font-size:0.73rem;color:#555;padding:4px 10px 10px;background:#fafbff;">${m.root}</td></tr>
+`).join('')}
+</tbody></table>
+<h2>SYSTEMIC INSIGHTS & CORRECTIVE RECOMMENDATIONS</h2>
+<div class="insight-box">
+<div class="insight-item">Software and guidance failures (combined ~30%) are the most preventable category — require mandatory failure mode testing across full state-space envelope and independent verification of all guidance parameters.</div>
+<div class="insight-item">Propulsion failures account for the highest financial losses. All propellant handling systems should undergo 100% proof testing; turbopump FOD inspections and filter monitoring are critical.</div>
+<div class="insight-item">Human factors and management override patterns (Challenger, Nedelin) demonstrate that institutional safety culture directly determines mission outcome. Independent review authority must supersede schedule pressure.</div>
+<div class="insight-item">Design single-point failures (Genesis g-switch, Schiaparelli IMU) are eliminated by design-for-failure, FMEA at component level, and assembly-orientation proofing.</div>
+<div class="insight-item">Radiation hardening and ECC memory are mandatory for deep-space missions above LEO. The Fobos-Grunt failure from a cosmic ray bit-flip is preventable with standard radiation-tolerant computing.</div>
+<div class="insight-item">Units management (MCO: lbf·s vs N·s) requires enforced SI-only standards in all flight software interface control documents with automated dimensional analysis checking.</div>
+<div class="insight-item">Commercial lunar missions (2024 data) show propulsion system immaturity — valve qualification, propellant compatibility testing, and leak detection sensors are baseline requirements.</div>
+</div>
+<h2>NOTABLE MISSION ANALYSES</h2>
+${MISSIONS.filter(m=>m.severity==='CRITICAL').map(m=>`
+<div style="background:#fff5f5;border-left:3px solid #ff3b3b;border-radius:4px;padding:14px;margin-bottom:12px;">
+<div style="font-family:'Space Mono';font-size:0.75rem;font-weight:700;color:#cc0000;margin-bottom:4px;">${m.name} (${m.year}) — ${m.agency}</div>
+<div style="font-size:0.8rem;color:#333;margin-bottom:6px;">${m.desc}</div>
+<div style="font-size:0.75rem;color:#555;"><strong>Root Cause:</strong> ${m.root}</div>
+</div>`).join('')}
+<footer>ASTROFLOW v2.0 · FAILED MISSIONS ANALYSIS ENGINE · DATA SOURCED FROM NASA, ESA, ISRO, JAXA, ROSCOSMOS OFFICIAL REPORTS · GENERATED ${new Date().toUTCString()}</footer>
+</body></html>`;
+
+  const blob=new Blob([html],{type:'text/html'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download=`AstroFlow_FailedMissions_Report_${new Date().toISOString().slice(0,10)}.html`;
+  a.click();
+}
+
+/* ════════════════════ KPI ROW ════════════════════ */
+function buildKPIs(){
+  const kpis=[
+    {icon:'🚀',val:MISSIONS.length,label:'MISSIONS INDEXED',sub:'1957–2024'},
+    {icon:'💰',val:'$'+((MISSIONS.reduce((s,m)=>s+m.cost,0))/1000).toFixed(1)+'B',label:'TOTAL COST LOST',sub:'Estimated'},
+    {icon:'⚠',val:MISSIONS.reduce((s,m)=>s+m.casualties,0),label:'FATALITIES',sub:'Confirmed'},
+    {icon:'🔴',val:MISSIONS.filter(m=>m.severity==='CRITICAL').length,label:'CRITICAL EVENTS',sub:'Maximum severity'},
+    {icon:'🏢',val:new Set(MISSIONS.map(m=>m.agency)).size,label:'AGENCIES',sub:'NASA, ESA, ISRO, +more'},
+    {icon:'📅',val:new Set(MISSIONS.map(m=>Math.floor(m.year/10)*10)).size,label:'DECADES COVERED',sub:'1950s–2020s'},
+  ];
+  document.getElementById('kpi-row').innerHTML=kpis.map(k=>`
+    <div class="kpi-card">
+      <div class="kpi-icon">${k.icon}</div>
+      <div class="kpi-value">${k.val}</div>
+      <div class="kpi-label">${k.label}</div>
+      <div class="kpi-sub">${k.sub}</div>
+    </div>`).join('');
+}
+buildKPIs();
+</script>
+</body>
+</html>
